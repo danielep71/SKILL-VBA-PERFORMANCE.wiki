@@ -1,0 +1,77 @@
+# ⚡ VBA Performance — measured recommendations
+
+![Evidence](https://img.shields.io/badge/evidence-measured-2ea44f?style=flat-square)
+![Excel](https://img.shields.io/badge/Excel_365-64--bit-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
+![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93H-0969da?style=flat-square)
+![Method](https://img.shields.io/badge/method-median_of_5%2C_ABAB-6f42c1?style=flat-square)
+![Cross-check](https://img.shields.io/badge/cross--checked-VBA_Performance_Manager-8250df?style=flat-square)
+
+Advice about VBA speed is easy to find and hard to trust: much of it was written
+for Visual Basic 6 on 32-bit Windows. These pages keep what was **timed on
+current Excel**, explain the traps that change results while optimizing, and
+list the rules of the `vba-performance` skill with their measurement status:
+📏 measured, or 🧪 still to be measured.
+
+## 🧭 How to read the pages
+
+| Glyph | Meaning |
+| --- | --- |
+| 🔴 | Costs seconds or more over 100,000 calls or loop passes: fix first |
+| 🟠 | Costs tenths of a second over 100,000: worth fixing in hot loops |
+| 🟢 | Nanoseconds: change only for clarity |
+| ✅ / ❌ | Recommended form / form to avoid |
+| ⚠️ | Correctness trap: the faster form can change results or Excel's state |
+| 📏 | Measured on Excel 365 64-bit |
+| 🧪 | Not yet measured: treat the figure as an estimate |
+
+Figures are medians on one Windows desktop. Rely on **ratios** more than on
+absolute times, and quote two significant figures. See
+[Measurement Method](Measurement-Method).
+
+## 🏆 The costs that matter most
+
+| | Pattern | Measured cost | Fix | Page |
+| --- | --- | --- | --- | --- |
+| 🔴 | Large array passed `ByVal ... As Variant` | 3.4 ms per call (26,000x `ByRef`) | `ByRef` | [Passing Data](Passing-Data) |
+| 🔴 | Linear search once per row | 650 us per search in 100,000 values (1,100x binary search) | Binary search or `Dictionary` | [Searching, Sorting and Collections](Searching-Sorting-and-Collections) |
+| 🔴 | `col(i)` in `For i = 1 To col.Count` | 27 us per read at 20,000 items (520x `For Each`) | `For Each` | [Searching, Sorting and Collections](Searching-Sorting-and-Collections) |
+| 🔴 | Nested loops comparing every pair | 0.12 s at 5,000 items, quadratic (19x a `Dictionary`) | One `Dictionary` pass | [Searching, Sorting and Collections](Searching-Sorting-and-Collections) |
+| 🔴 | `DoEvents` on every pass | 46 us per call (1,700x) | Every 1,000 passes | [Working with Excel](Working-with-Excel) |
+| 🔴 | `S = S & X` in a loop | 11x a buffer at 10,000 pieces, 35x at 30,000 | `Join` or a `Mid$` buffer | [Strings](Strings) |
+| 🔴 | `ADODB.Stream` `ReadText` of a large UTF-8 file | 11.3 s for 10 MB (700x `MultiByteToWideChar`) | `Get` + one API call | [Files and CSV](Files-and-CSV) |
+| 🔴 | Writing cells one at a time | 1.1 s for 5,000 x 8 values (22x one `Range.Value`) | One 2-D array write | [Working with Excel](Working-with-Excel) |
+| 🟠 | `WorksheetFunction` in a loop | 2.2 us per call (25-32x VBA) | Compute in VBA | [Working with Excel](Working-with-Excel) |
+| 🟠 | Calls through `As Object` | 1.4-1.6 us per call (19x typed) | Declare the type | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
+| 🟠 | Any `Declare` API call | 1.7 us per call (42x a VBA call) | Keep out of hot loops | [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) |
+| 🟠 | `RegExp` created per call | 3.6 us per creation (61x `Like`) | Create once, or `Like` / `InStr` | [Strings](Strings) |
+
+> [!TIP]
+> The pattern behind every result: VBA time goes into **copying large data**,
+> **algorithms that grow with the square of the data**, **yielding to
+> Windows**, and **crossing into Excel, COM objects or the Windows API** (about
+> 1-3 us per call). Variants, `Static`, `ParamArray` and plain call overhead
+> cost nanoseconds; they matter only in loops of millions.
+
+## 📚 Pages
+
+| Topic | What it covers |
+| --- | --- |
+| 📏 [Measurement Method](Measurement-Method) | How every figure was obtained, how far to trust it, how to repeat a run |
+| 📊 [Working with Excel](Working-with-Excel) | `WorksheetFunction`, `DoEvents`, `Range.Value` arrays, Excel state, default members |
+| 📦 [Passing Data](Passing-Data) | `ByVal` and `ByRef` for arrays, strings, objects and class fields |
+| 🔤 [Strings](Strings) | Concatenation, scanning, `Like` against `RegExp`, number parsing |
+| 🔢 [Numbers and Dates](Numbers-and-Dates) | Date functions, rounding, division, precision, powers |
+| 🔍 [Searching, Sorting and Collections](Searching-Sorting-and-Collections) | Search, lookups, `Collection` against `Dictionary`, sorting |
+| 🧩 [Calls, Classes and Binding](Calls-Classes-and-Binding) | Call cost, late and early binding, class traps, memory leaks |
+| 📄 [Files and CSV](Files-and-CSV) | Reading text files, UTF-8, CSV import and export |
+| 🪟 [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) | `Declare` cost, `CopyMemory`, waiting for processes, 64-bit rules |
+| ⚠️ [Correctness Traps](Correctness-Traps) | Every trap in one list |
+| 🧰 [Skill Rules](Skill-Rules) | The checker rules `PERF001`-`PERF025` and the skill's fix patterns, each marked 📏 measured or 🧪 to measure |
+
+## 🔗 Sources
+
+- Raw results and benchmark modules: [`docs/benchmarks/`](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/tree/main/docs/benchmarks)
+- Running record with every figure: [`docs/RECOMMENDATIONS.md`](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/blob/main/docs/RECOMMENDATIONS.md)
+- Part of the tips measured come from Francesco Balena, *I trucchi di Visual
+  Basic 6* (chapters 1-4, 9-11 and 15); the rest from the skill's own rules and
+  from reviews of real VBA projects.
