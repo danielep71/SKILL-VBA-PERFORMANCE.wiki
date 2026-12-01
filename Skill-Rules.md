@@ -1,8 +1,8 @@
 # 🧰 Skill Rules
 
 ![Rules](https://img.shields.io/badge/checker_rules-PERF001%E2%80%93PERF025-0969da?style=flat-square)
-![Measured](https://img.shields.io/badge/measured-21_of_25-2ea44f?style=flat-square)
-![To measure](https://img.shields.io/badge/to_measure-3_of_25-dbab09?style=flat-square)
+![Measured](https://img.shields.io/badge/measured-24_of_25-2ea44f?style=flat-square)
+![To measure](https://img.shields.io/badge/to_measure-0_of_25-2ea44f?style=flat-square)
 ![Correctness](https://img.shields.io/badge/correctness_only-1-d73a49?style=flat-square)
 
 The `vba-performance` skill finds slow patterns with a static checker
@@ -35,18 +35,18 @@ estimates, not measurements.
 | Rule | Severity | Pattern | Status |
 | --- | --- | --- | --- |
 | `PERF003` | HIGH | `S = S & X` inside a loop | 📏 11-35x ([Strings](Strings)) |
-| `PERF004` | HIGH | `ReDim Preserve` inside a loop | 🧪 |
+| `PERF004` | HIGH | `ReDim Preserve` inside a loop | 📏 0.08-0.42 us per item, 2.4-6.7x sizing once; a `Collection` is slower still ([Searching, Sorting and Collections](Searching-Sorting-and-Collections)) |
 | `PERF009` | MEDIUM | `DoEvents` on every iteration | 📏 1,700x ([Working with Excel](Working-with-Excel)) |
-| `PERF011` | LOW | `CreateObject` / `New` inside a loop | 📏 for `RegExp`: 3.6 us per creation ([Strings](Strings)); 🧪 other objects |
+| `PERF011` | LOW | `CreateObject` / `New` inside a loop | 📏 `Scripting.Dictionary` 0.4 ms per creation, `FileSystemObject` 7-10 us ([Calls, Classes and Binding](Calls-Classes-and-Binding)), `RegExp` 3.6 us ([Strings](Strings)), `New Collection` 0.25 us |
 | `PERF014` | LOW | Implicit `Variant` (`Dim A, B As Long`) | 📏 not slower in a simple loop; test to repeat ([Numbers and Dates](Numbers-and-Dates)) |
 | `PERF015` | LOW | `As Integer` | 📏 no speed gain; overflow risk ([Numbers and Dates](Numbers-and-Dates)) |
 | `PERF016` | LOW | `Left` / `Mid` / `Trim` ... without `$` in a loop | 📏 1.16x ([Strings](Strings)) |
 | `PERF017` | LOW | `Dim X As New T` | 📏 no speed cost; correctness trap ([Calls, Classes and Binding](Calls-Classes-and-Binding)) |
-| `PERF018` | LOW | `IIf` in a loop | 📏 for `Switch`: 5.5x ([Calls, Classes and Binding](Calls-Classes-and-Binding)); 🧪 `IIf` itself |
+| `PERF018` | LOW | `IIf` in a loop | 📏 3.2-3.7x `If`, about 0.1 us per call; `Switch` 5.5x ([Calls, Classes and Binding](Calls-Classes-and-Binding)) |
 | `PERF019` | MEDIUM | `Col(i)` on a `Collection` inside `For i = 1 To Col.Count` | 📏 520x ([Searching, Sorting and Collections](Searching-Sorting-and-Collections)) |
-| `PERF020` | LOW | `Debug.Print` in a loop | 🧪 |
+| `PERF020` | LOW | `Debug.Print` in a loop | 📏 0.45-1.8 ms per line with the editor open, 10,700-24,000x; nothing behind a `False` constant or `#If` ([Working with Excel](Working-with-Excel)) |
 | `PERF023` | INFO | Three or more nested loops | 📏 quadratic growth ([Searching, Sorting and Collections](Searching-Sorting-and-Collections)) |
-| `PERF024` | LOW | `Do While` / `While` condition with `.Count` / `UBound` / `Len` | 🧪 |
+| `PERF024` | LOW | `Do While` / `While` condition with `.Count` / `UBound` / `Len` | 📏 `UBound` / `Len` a few ns, `Collection.Count` 2x; `End(xlUp)` 7 us and `UsedRange` 0.2 ms per pass ([Working with Excel](Working-with-Excel)) |
 | `PERF025` | planned | `ByVal ... As Variant` indexed as an array | 📏 26,000x ([Passing Data](Passing-Data)) |
 
 ## 🔬 Rules in detail
@@ -263,7 +263,7 @@ End Function
 Turn calculation to manual first; it is the guard that pays. Restore all
 three on the clean exit and in the error handler (`PERF022`).
 
-### 🧪 `PERF004` — `ReDim Preserve` inside a loop
+### 📏 `PERF004` — `ReDim Preserve` inside a loop
 
 ```vb
 ' ❌ copies the whole array on every pass
@@ -285,9 +285,17 @@ ReDim Preserve Items(1 To nItems)
 
 | | |
 | --- | --- |
-| To measure | `ReDim Preserve` per item against doubling against a count-first pass, at 10,000 and 100,000 items; `Long` and `String` elements |
+| 📏 Run K | Per item: **0.08-0.42 us**, **2.4-6.7x** sizing to the input and trimming once (10,000 and 100,000 items, `Long` and `String`, two machines); 10-40 ms in all for 100,000 items |
+| 📏 Run K | Doubling and chunks of 1,000 within 1.5x of sizing once; a counting pass first 1.2-2x |
+| 📏 Run K | `Collection.Add`, then a copy into an array: **4-6.5x**, the slowest form |
 
-### 🧪 `PERF020` / `PERF024` / `IIf` — small costs in hot loops
+Not the quadratic cost it is said to be on 64-bit Excel: worth fixing in hot
+code, but MEDIUM rather than HIGH is the severity the figures support (a
+v1.1.0 candidate, with no finding for the doubling form, which the checker
+flags today). Sizing to an upper bound, such as the rows of the source, is
+the simplest fix.
+
+### 📏 `PERF020` / `PERF024` / `PERF018` — output, loop conditions and `IIf`
 
 ```vb
 ' ❌
@@ -311,7 +319,17 @@ Loop
 
 | | |
 | --- | --- |
-| To measure | `Debug.Print` per pass against none; `IIf` against `If`; a `Do While` condition with `UBound` / `.Count` / `Len` against a local copy |
+| 📏 Run K | `Debug.Print` per pass: **0.45-1.8 ms** per line with the editor open, **10,700-24,000x**; behind `If` on a `False` constant or inside `#If`: no cost |
+| 📏 Run K | `Application.StatusBar` per pass: **62-72 us**, 980-1,500x (no rule yet: a v1.1.0 candidate) |
+| 📏 Run K | `Do While i <= UBound(a)` or `Len(s)`: at most 4 ns per pass; `col.Count` 2x; late-bound `d.Count` 17-26x; **`End(xlUp)` 7 us**, **`UsedRange` 0.21 ms** per pass |
+| 📏 Run K | `IIf`: **3.2-3.7x** `If`, about 0.1 us per call; with a function in the other branch, 2.8-2.9x, as it runs every time |
+
+`PERF020` is LOW today, yet one line costs of the order of a row delete: MEDIUM or
+higher is a v1.1.0 candidate, once the cost with the editor closed is
+measured. `PERF024` matters only when the condition calls into Excel or a
+late-bound object; `UBound` and `Len` are not worth a finding. `IIf` stays
+LOW: replace it because both branches run (see
+[Correctness Traps](Correctness-Traps)).
 
 ## 🗺️ Measurement plan
 
@@ -320,7 +338,7 @@ Loop
 | H | CSV read and decode, parsing, one `Range.Value` with `ScreenUpdating` on and off, per-row and per-cell writes, export (`M_BookBench7.bas`) | ✅ done |
 | I | `PERF002` at three sizes, `.Value` against `.Value2`, formatting; `PERF001` / `PERF006` clipboard; `PERF005` row deletes; `PERF012` whole columns (`M_BookBench8.bas`) | ✅ done |
 | J | `PERF007` lookups against table size; `PERF008` `Evaluate`; `PERF010` `Calculate`; `PERF013` volatile UDFs; `PERF021` state guards with formulas and events (`M_BookBench9.bas`, `cBench9Events.cls`) | ✅ done |
-| K | `PERF004` `ReDim Preserve`; `PERF020` `Debug.Print`; `PERF024` loop conditions; `IIf`; `PERF011` other objects | 🧪 planned |
+| K | `PERF004` `ReDim Preserve`; `PERF020` `Debug.Print` and the status bar; `PERF024` loop conditions; `PERF018` `IIf`; `PERF011` other objects (`M_BookBench10.bas`) | ✅ done |
 
 Each run follows the [Measurement Method](Measurement-Method), and each result
 moves its rule from 🧪 to 📏 on this page.

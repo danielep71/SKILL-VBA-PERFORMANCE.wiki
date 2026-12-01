@@ -33,6 +33,7 @@ Every benchmark module in [`docs/benchmarks/`](https://github.com/danielep71/SKI
 | H | CSV import and export, 10 MB UTF-8 file | `M_BookBench7.bas` |
 | I | Working with the sheet: cells, formatting, `Select`, clipboard, row deletes, whole columns | `M_BookBench8.bas` |
 | J | Lookups by table size, `Evaluate`, `Calculate`, volatile UDFs, state guards with formulas and events | `M_BookBench9.bas`, `cBench9Events.cls` |
+| K | Growing arrays, `Debug.Print` and the status bar, `IIf`, loop conditions, objects created in a loop | `M_BookBench10.bas` |
 
 ## 🎯 How far to trust the numbers
 
@@ -42,7 +43,11 @@ Every benchmark module in [`docs/benchmarks/`](https://github.com/danielep71/SKI
   costs about **24 us**: a 0.026 ms workload measured 0.058 ms through it. Time
   blocks of at least about 10 ms, or subtract a baseline measured on an empty
   `Sub`.
-- ⚠️ **One machine.** Ratios travel well between machines; absolute times do not.
+- ⚠️ **One machine**, except run K. Ratios travel well between machines;
+  absolute times do not. Run K ran on two machines, both with the VBA editor
+  open: a forced run on the usual one, while another Excel and a runner job
+  were busy, and a clean run on a second one (Excel build 20527). Only the
+  ratios above 2x that both runs agree on are quoted.
 - ⚠️ **A clean workbook.** Volatile cells anywhere in the workbook change the
   cost of every write: the first run J left 500 volatile UDF cells on a
   scratch sheet, and two of its groups had to be measured again.
@@ -85,8 +90,9 @@ End Function
 ## 🔁 Repeating a run
 
 1. Import the module from `docs/benchmarks/` into an empty macro-enabled
-   workbook (for run F, import the two `.cls` files first).
+   workbook (for run F, import the two `.cls` files first; for run J,
+   `cBench9Events.cls`).
 2. Close every other Excel window and run its entry point: `BENCH_RunAll`,
-   `BENCH2_RunAll` ... `BENCH6_RunAll`, or `BENCH5E_RunAll` (needs a reference to
+   `BENCH2_RunAll` ... `BENCH10_RunAll`, or `BENCH5E_RunAll` (needs a reference to
    Microsoft Scripting Runtime).
 3. Save the sheet it writes as a new results file. Never edit an old one.

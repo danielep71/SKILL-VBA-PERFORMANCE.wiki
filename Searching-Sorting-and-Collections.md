@@ -1,6 +1,6 @@
 # 🔍 Searching, Sorting and Collections
 
-![Evidence](https://img.shields.io/badge/evidence-runs_E%2C_F%2C_G-2ea44f?style=flat-square)
+![Evidence](https://img.shields.io/badge/evidence-runs_E%2C_F%2C_G%2C_K-2ea44f?style=flat-square)
 ![Top cost](https://img.shields.io/badge/top_cost-1%2C100x-d73a49?style=flat-square)
 ![Growth](https://img.shields.io/badge/grows_with-n%C2%B2-d73a49?style=flat-square)
 
@@ -129,6 +129,44 @@ End Sub
 | Empty a `Collection` of 10,000 with `Remove` from the end | about 15 us per `Remove`, 7.7x `Remove 1`; ✅ `Set col = New Collection` costs nothing |
 | Drop duplicates with `Collection` plus `On Error Resume Next` | 2.2x `Dictionary.Exists`, and the error trap hides real errors |
 | Membership through `InStr(Join(arr, vbNullChar), ...)` per check | 1.2x slower than the plain loop it replaces; a `Dictionary` built once is 4x faster |
+
+## 🟢 Growing an array: `ReDim Preserve`
+
+📏 Run K, keep 2 of every 3 input values in an array that grows (two
+machines, 64-bit Excel, 1-D arrays):
+
+| Variant | 100,000 `Long` | 100,000 `String` | Ratio |
+| --- | --- | --- | --- |
+| ✅ Sized to the input, one trim at the end | 2.2-2.4 ms | 5.7-6.3 ms | 1x |
+| ✅ Capacity doubled when full, one trim | 2.5-2.6 ms | 5.9-7.6 ms | 1.0-1.5x |
+| Capacity grown by 1,000, one trim | 2.5-2.6 ms | 7.7-8.4 ms | 1.1-1.35x |
+| A counting pass, one `ReDim`, then fill | 3.6 ms | 6.9-12.8 ms | 1.2-2x |
+| ❌ `ReDim Preserve` for every item | 7.9-11.9 ms | 13.7-42 ms | 2.4-6.7x |
+| ❌ `Collection.Add`, then copy into an array | 11.4-12.1 ms | 25-28 ms | 4-6.5x |
+
+- 🟢 **`ReDim Preserve` per item is not quadratic here**: 0.08-0.42 us per
+  item at 10,000 and at 100,000 items, 10-40 ms in all for 100,000. It is
+  worth fixing in hot code, not a top cost. 🧪 32-bit Excel and 2-D arrays
+  are not measured.
+- ❌ **A `Collection` is no fix for `ReDim Preserve`**: filling one and
+  copying it into an array was the slowest form.
+
+```vb
+' ✅ size to an upper bound, trim once
+ReDim Kept(1 To n)
+For i = 1 To n
+    If Keep(i) Then
+        Used = Used + 1
+        Kept(Used) = Values(i)
+    End If
+Next i
+If Used > 0 Then ReDim Preserve Kept(1 To Used)
+```
+
+> [!WARNING]
+> 📏 `ReDim Preserve` changes only the upper bound of the last dimension:
+> changing the first dimension, or the lower bound, raised error 9 and left
+> the array as it was. Build rows as columns, or one array per column.
 
 ## 🟢 Not worth changing
 

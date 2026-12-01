@@ -1,6 +1,6 @@
 # 📊 Working with Excel
 
-![Evidence](https://img.shields.io/badge/evidence-runs_A%2C_B%2C_C%2C_E%2C_F%2C_H%2C_I%2C_J-2ea44f?style=flat-square)
+![Evidence](https://img.shields.io/badge/evidence-runs_A%2C_B%2C_C%2C_E%2C_F%2C_H%2C_I%2C_J%2C_K-2ea44f?style=flat-square)
 ![Scope](https://img.shields.io/badge/scope-Excel_object_model-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
 
 Every call into Excel crosses a boundary. The checker rules `PERF001`-`PERF022`
@@ -34,6 +34,56 @@ Next i
 > [!WARNING]
 > A clock-based variant built on `Timer` breaks at midnight, when `Timer`
 > returns to 0. Use a pass counter, or `QueryPerformanceCounter`.
+
+## 🔴 Progress output and loop conditions
+
+📏 Run K, 5,000 passes of a small sum, with the VBA editor and the Immediate
+window open (two machines):
+
+| Variant | Median | Ratio |
+| --- | --- | --- |
+| ✅ No output | 0.21-0.52 ms | 1x |
+| ✅ `If DEBUG_ON Then Debug.Print i` with `Const DEBUG_ON = False`, or inside `#If` | the same | 1x |
+| `Debug.Print i` every 1,000 passes | 2.5-15 ms | 12-40x |
+| ❌ `Application.StatusBar = "Row " & i` every pass | 0.31-0.36 s | 980-1,500x |
+| ❌ `Debug.Print i` every pass | **2.2-8.9 s** | **10,700-24,000x** |
+
+- 🔴 **`Debug.Print` costs 0.45-1.8 ms per line** with the editor open, of
+  the order of deleting a row (0.86 ms). Keep debug output behind a `Const` or `#Const`
+  flag: it then costs nothing. 🧪 The cost with the editor closed is still
+  to be measured.
+- 🔴 **The status bar costs about 65 us per update**, even with
+  `ScreenUpdating` off: update it every 1,000 passes, like `DoEvents`.
+
+📏 Run K, the bound of a `Do While` loop read on every pass:
+
+| Condition | Per pass | Ratio to a local copy |
+| --- | --- | --- |
+| ✅ `last = ...` before the loop, `Do While i <= last` | 21-30 ns | 1x |
+| `Do While i <= UBound(a)` or `Len(s)` (1,000,000 passes) | at most 4 ns more | up to 1.14x |
+| `Do While i <= col.Count` (`Collection`) | 20-40 ns more | 2x |
+| `Do While i <= d.Count` (`Dictionary`, late bound) | about 0.5 us | 17-26x |
+| ❌ `Do While i <= ws.Cells(ws.Rows.Count, 1).End(xlUp).Row` | 7 us | 230-360x |
+| ❌ `Do While i <= ws.UsedRange.Rows.Count` | **0.21 ms** | **7,200-10,600x** |
+
+```vb
+' ❌ asks Excel for the used range on every pass
+Do While r <= ws.UsedRange.Rows.Count
+    r = r + 1
+Loop
+
+' ✅ read the last row once
+last = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+Do While r <= last
+    r = r + 1
+Loop
+```
+
+> [!WARNING]
+> 📏 A bound copied before the loop does not see the loop change it: an array
+> of 3 that grew to 6 inside the loop took 6 passes with `UBound(a)` in the
+> condition, 3 with a local copy and 3 with `For i = 1 To UBound(a)`, whose
+> bound is read once. Hoist the bound only when the body cannot change it.
 
 ## 🟠 `WorksheetFunction` inside a loop
 

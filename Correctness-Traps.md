@@ -25,7 +25,8 @@ wrong state. 📏 marks traps reproduced in Excel 365 64-bit.
 | 📏 `Worksheet.Calculate` | Volatile cells on other sheets stay stale | [Working with Excel](Working-with-Excel) |
 | 📏 A change handler after a switch to block writes | One event for the whole block: `Target` holds every cell | [Working with Excel](Working-with-Excel) |
 | `And` / `Or` do not short-circuit | `If i <= UBound(a) And a(i) > 0` still evaluates `a(i)`: use nested `If` | — |
-| `IIf`, `Choose`, `Switch` evaluate every argument | Side effects and errors in every branch | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
+| 📏 `IIf`, `Choose`, `Switch` evaluate every argument | Side effects and errors in every branch: `IIf(y = 0, 0, 1 / y)` raises error 11 | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
+| 📏 A loop bound copied to a local | `Do While i <= UBound(a)` sees the array grow in the loop; the copy and a `For` bound do not | [Working with Excel](Working-with-Excel) |
 | `Dim` inside a loop | Does not reset the variable on each pass: removing `x = 0` changes results | — |
 | Copying a `Static` or field to a local for a hot loop | Write it back after the loop and on the error path | — |
 
@@ -38,6 +39,7 @@ wrong state. 📏 marks traps reproduced in Excel 365 64-bit.
 | Typing an `Optional` parameter (`As Long = -1`) | `IsMissing` is then always `False` | — |
 | 📏 `Dim x As New C` | `x Is Nothing` is always `False` | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
 | 📏 Circular references | `Class_Terminate` never runs; memory leaks | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
+| 📏 One `Dictionary` reused with `RemoveAll` | Keeps its settings: a text `CompareMode` set for one pass applies to every later pass | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
 
 ## 🔢 Numbers, dates, text
 
@@ -64,6 +66,7 @@ wrong state. 📏 marks traps reproduced in Excel 365 64-bit.
 | 📏 Invalid UTF-8 through `ADODB.Stream` | No error; the text is cut at the bad bytes | [Files and CSV](Files-and-CSV) |
 | 📏 Text written through `Range.Value` | US rules whatever the locale: `"007"` becomes 7, `"1234.56"` a number, and a cell keeps the previous date format | [Files and CSV](Files-and-CSV) |
 | `Input$` | Stops at Ctrl-Z | [Files and CSV](Files-and-CSV) |
+| 📏 `ReDim Preserve` | Changes only the upper bound of the last dimension: error 9 otherwise | [Searching, Sorting and Collections](Searching-Sorting-and-Collections) |
 | 32-bit `Declare` and `CopyMemory` code | Wrong memory on 64-bit: Excel closes | [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) |
 | `RtlZeroMemory` or `CopyMemory` on non-numeric arrays | Corrupts memory | [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) |
 | Waiting on a process started with `Shell` | The process may end before `OpenProcess` | [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) |
