@@ -12,10 +12,10 @@ the copy cost (3.5 ms).
 
 ```vb
 ' ❌ copies the whole table on every call
-Private Function FindID(ByVal Data As Variant, ByVal ID As String) As Long
+Private Function FindRow(ByVal Data As Variant, ByVal Key As String) As Long
 
 ' ✅ passes a reference; the callee only reads the table
-Private Function FindID(ByRef Data As Variant, ByVal ID As String) As Long
+Private Function FindRow(ByRef Data As Variant, ByVal Key As String) As Long
 ```
 
 > [!IMPORTANT]

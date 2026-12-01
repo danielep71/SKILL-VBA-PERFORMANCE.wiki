@@ -1,6 +1,6 @@
 # 📊 Working with Excel
 
-![Evidence](https://img.shields.io/badge/evidence-runs_A%2C_B%2C_C%2C_E%2C_F%2C_H-2ea44f?style=flat-square)
+![Evidence](https://img.shields.io/badge/evidence-runs_A%2C_B%2C_C%2C_E%2C_F%2C_H%2C_I%2C_J-2ea44f?style=flat-square)
 ![Scope](https://img.shields.io/badge/scope-Excel_object_model-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
 
 Every call into Excel crosses a boundary. The checker rules `PERF001`-`PERF022`
@@ -115,9 +115,20 @@ End Sub
 | ⚠️ A missing `Set` | 📏 `v = Range("A1")` silently copies the default `.Value` (here `Empty`) instead of raising an error |
 | ⚠️ `Debug.Assert False` left in code | VBA always runs inside its editor: it stops the user's macro |
 
-## 🔴 Writing cells one at a time
+## 🔴 Reading and writing cells one at a time
 
-📏 Run H, 5,000 x 8 values:
+📏 Run I: read column A, write column C = A x 2.
+
+| Rows | ✅ one `.Value2` read, array loop, one write | `Cells` read and write per row | `Cells` read per row, one write |
+| --- | --- | --- | --- |
+| 1,000 | 0.75 ms | 31 ms (42x) | 4.6 ms (6x) |
+| 10,000 | 6.9 ms | 0.31 s (46x) | 42 ms (6x) |
+| 100,000 | 72 ms | **3.1 s** (44x) | 0.43 s (6x) |
+
+🔴 About **27 us per cell written** and 3.6 us per cell read. The ratio does
+not grow with size: the cost is linear, but large.
+
+📏 Run H, writing 5,000 x 8 values:
 
 | Method | Median | Ratio |
 | --- | --- | --- |
@@ -130,3 +141,193 @@ End Sub
 > With a single `Range.Value` write, turning `ScreenUpdating` off saves a
 > third; writing in one block saves far more. Text written to cells is
 > converted with US rules: see [Files and CSV](Files-and-CSV).
+
+🟢 `.Value` reads a block 5.1x slower than `.Value2` (📏 36 ms against 6.9 ms
+for 200,000 cells): 0.14 us per cell, rarely worth changing. Choose by
+meaning: ⚠️ 📏 `.Value` returns a currency cell as `Currency`, rounded to 4
+decimals (1.23456 → 1.2346), and dates as `Date`.
+
+## 🔴 Formatting cells one at a time
+
+📏 Run I, fill, bold and number format on 2,000 x 6 cells:
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ one call on the block | 3.7 ms | 1.0x |
+| one row at a time | 0.43 s | 117x |
+| one cell at a time | **2.2 s** | **595x** |
+
+Formatting every other row (1,000 rows):
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ one row at a time | 0.19 s | 1.0x |
+| one row at a time, `ScreenUpdating` on | 0.33 s | 1.8x |
+| ❌ one `Union` of the rows, formatted once | 0.39 s | **2.1x** |
+
+> [!WARNING]
+> A `Union` of many separate areas costs more than it saves: building it
+> grows with the number of areas. For data-dependent formats use conditional
+> formatting or a style, or sort so the rows form a block.
+
+## 🔴 Deleting rows in a loop
+
+📏 Run I, 2,500 scattered rows deleted out of 5,000:
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ array: keep rows, clear, one write | 14 ms | 1.0x |
+| `Rows(r).Delete` in a loop, bottom up | 2.1 s | 152x |
+| `AutoFilter`, delete the visible rows | 2.2 s | 157x |
+| ❌ one `Union` of the rows, one `Delete` | **7.6 s** | **538x** |
+
+The code is on [Skill Rules](Skill-Rules) (`PERF005`).
+
+| Trap | 📏 Evidence |
+| --- | --- |
+| ⚠️ Deleting top-down in a `For` loop | Skips the row after each delete: N N Y N N Y left N Y N Y |
+| ⚠️ `SpecialCells` with nothing to return | Error 1004, for example after a filter that hides every row |
+| ⚠️ The array rebuild | Fits only an isolated block of values: formulas become constants, row formatting stays where it was, columns outside the block keep their rows. Otherwise sort and delete one block |
+
+## 🟠 `Select` and the clipboard
+
+📏 Run I, writing 2,000 cells:
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ `ws.Cells(r, c).Value2 = r` | 58 ms | 1.0x |
+| `.Select`, then `ActiveCell.Value2 = r` | 0.15 s | 2.5x |
+| the same, `ScreenUpdating` on | **3.2 s** | **55x** |
+
+📏 Copying 10,000 x 5 values:
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| `src.Copy Destination:=dst` | 23 ms | 1.0x |
+| `src.Copy`, `dst.PasteSpecial xlPasteValues` | 26 ms | 1.15x |
+| recorder: `Select`, `Selection.Copy`, `Select`, `Paste` | 32 ms | 1.4x |
+| `dst.Value2 = src.Value2` | 35 ms | 1.55x (spread 25%) |
+
+🟢 The clipboard costs no time. Avoid it for its side effects: it replaces
+what the user copied, fails when another program holds it, and leaves Excel
+in copy mode until `Application.CutCopyMode = False`.
+
+## 🟠 Whole columns
+
+| Task | `Range("A:A")` | Used block | Ratio |
+| --- | --- | --- | --- |
+| 📏 Read 10,000 values, sum them in a loop to `UBound` | 63 ms | 1.5 ms | 🔴 43x |
+| 📏 200 `Match` / `CountIf` | 13 / 57 ms | 13 / 56 ms | 🟢 1.0x |
+
+A whole column costs time only when it is read into VBA (`.Value2` returns
+1,048,576 rows) and scanned; the read and the scan were timed together. Inside
+a worksheet function Excel stops at the used range.
+
+## 🔴 Lookups against a table
+
+📏 Run J: a sorted two-column table, half of the keys missing.
+
+| Method | 1,000 rows, 1,000 lookups | 10,000 rows, 500 | 100,000 rows, 100 |
+| --- | --- | --- | --- |
+| ❌ `keys.Find(k, LookAt:=xlWhole)` | **0.57 s** | **2.7 s** | **5.8 s** |
+| `Application.VLookup(k, table, 2, False)` | 12 ms | 26 ms | 55 ms |
+| `Application.Match(k, keys, 0)`, then `Cells(pos, 2)` | 15 ms | 29 ms | 54 ms |
+| ✅ `Application.Match(k, keys, 1)` on sorted keys, check the key | 14 ms | 7.1 ms | **1.6 ms** |
+| one read, `Dictionary` built, lookups in memory | 3.2 ms | 9.9 ms | 136 ms |
+| ✅ one read, binary search in the array | **0.95 ms** | **1.4 ms** | 6.9 ms |
+
+- 🔴 **`Find` is the slowest lookup by far**: 46-106x `VLookup`, about 0.58 us
+  per row of the table per lookup. Keep it for a single search.
+- 🟠 **Exact `VLookup` and `Match` grow with the table**: 12 us per lookup at
+  1,000 rows, 0.55 ms at 100,000.
+- 🟢 **On sorted keys, `Match(k, keys, 1)` costs 15 us at any size**: Excel
+  searches by halves. Check that the key it found equals the one sought.
+- ⚠️ **The `Dictionary` is not free**: building it costs about 1.4 us per row,
+  so it pays off above about **250 lookups**. With 100 lookups in 100,000
+  rows it was 2.5x slower than `VLookup`.
+
+```vb
+' ✅ sorted keys: Excel's binary search, then check the match
+Pos = Application.Match(Key, Keys, 1)
+If Not IsError(Pos) Then
+    If Keys.Cells(Pos, 1).Value2 = Key Then Result = Values.Cells(Pos, 1).Value2
+End If
+```
+
+> [!WARNING]
+> 📏 Approximate lookups assume keys sorted **ascending**: on keys 10 down
+> to 1, `VLookup(3, ..., True)` returned `#N/A`. A missing key gives an error
+> value through `Application.VLookup` and raises error 1004 through
+> `WorksheetFunction.VLookup`.
+
+## 🔴 `Evaluate` and `[A1]` in a loop
+
+📏 Run J, value x rate for 2,000 rows, the rate in `B1`:
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ array, rate read once | 0.23 ms | 1.0x |
+| ✅ one `ws.Evaluate("A1:A2000*$B$1")` | 0.33 ms | 1.4x |
+| array, `ws.Range("B1").Value2` per row | 11 ms | 48x |
+| ❌ array, `[B1]` per row | 60 ms | **259x** |
+| ❌ `ws.Evaluate("A" & r & "*$B$1")` per row | 66 ms | **287x** |
+
+`Evaluate` costs about **30 us per call**, as much as writing a cell, and
+`[B1]` is an `Evaluate`: 5.4x reading the same cell through `Range`.
+
+> [!WARNING]
+> 📏 `Application.Evaluate` and `[A1]` read the **active** sheet: with another
+> sheet active, `[A1]` returned 3 where `ws.Evaluate("A1")` returned 1. Use
+> `ws.Evaluate` or a `Range`.
+
+## 🔴 Calculation, volatile functions and the state guards
+
+📏 Run J, 300 writes feeding 2,000 simple formulas, calculation manual:
+
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ one block write, one `Application.Calculate` | 0.88 ms | 1.0x |
+| ✅ one `Application.Calculate` after the loop | 11 ms | 12x |
+| `Application.Calculate` after each write | 0.12 s | 137x |
+| `Worksheet.Calculate` after each write | 0.13 s | 148x |
+| automatic calculation during the writes | 0.12 s | 132x |
+| ⚠️ `Cells(r, 2).Calculate` after each write | 31 ms | wrong: the `SUM` over the column kept its old value |
+| ❌ `Application.Calculate` per write, 500 volatile UDF cells on another sheet | **1.6 s** | **1,850x** |
+
+📏 Run J, 100 writes to cells nothing depends on, beside 500 UDF cells,
+calculation automatic:
+
+| UDF cells | Median | Ratio |
+| --- | --- | --- |
+| ✅ UDF not volatile | 5.0 ms | 1.0x |
+| UDF volatile, calculation manual, one `Calculate` at the end | 8.4 ms | 1.7x |
+| native volatile formula (`RAND()`) | 41 ms | 8x |
+| ❌ UDF with `Application.Volatile` | **0.51 s** | **103x** |
+
+📏 Run J, 1,000 writes feeding formulas, with a change handler that only
+counts:
+
+| Guards | Median | Ratio |
+| --- | --- | --- |
+| ✅ all three off, one block write | 1.8 ms | 1.0x |
+| ✅ all three off, one `Calculate` at the end | 35 ms | 20x |
+| `Calculation` manual only | 0.16 s | 89x |
+| `EnableEvents` off only | 0.50 s | 282x |
+| `ScreenUpdating` off only | 0.52 s | 296x |
+| ❌ no guard | 0.62 s | 350x |
+| ❌ no guard, 500 volatile UDF cells on another sheet | **5.6 s** | **3,200x** |
+
+- 🔴 **Every write recalculates every volatile cell**, wherever it is: about
+  10 us per volatile UDF cell, 5 ms per write for 500 cells.
+- 🔴 **Calculation is the guard that matters**: manual alone 3.9x; then
+  `ScreenUpdating` and `EnableEvents` off, 1.2x each with a handler that only
+  counts (a real handler costs more). All three 17.5x; one block write 350x.
+- 🟢 `Worksheet.Calculate` costs the same as `Application.Calculate` when no
+  sheet holds volatile cells.
+
+> [!WARNING]
+> 📏 `Range.Calculate` recalculates only its range: dependants outside it stay
+> stale. `Worksheet.Calculate` skips volatile cells on other sheets (0 of 500
+> UDF calls). One block write fires **one** `Change` event whose `Target`
+> holds every cell (1 event, 10 cells): a handler that reads `Target.Value`
+> as one value breaks when a loop becomes a block write.

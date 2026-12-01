@@ -31,6 +31,8 @@ Every benchmark module in [`docs/benchmarks/`](https://github.com/danielep71/SKI
 | F | Files, classes, binding | `M_BookBench5.bas`, `M_BookBench5_Early.bas`, `cBench5Item.cls`, `cBench5Node.cls` |
 | G | Windows API on 64-bit Office | `M_BookBench6.bas` |
 | H | CSV import and export, 10 MB UTF-8 file | `M_BookBench7.bas` |
+| I | Working with the sheet: cells, formatting, `Select`, clipboard, row deletes, whole columns | `M_BookBench8.bas` |
+| J | Lookups by table size, `Evaluate`, `Calculate`, volatile UDFs, state guards with formulas and events | `M_BookBench9.bas`, `cBench9Events.cls` |
 
 ## 🎯 How far to trust the numbers
 
@@ -41,6 +43,9 @@ Every benchmark module in [`docs/benchmarks/`](https://github.com/danielep71/SKI
   blocks of at least about 10 ms, or subtract a baseline measured on an empty
   `Sub`.
 - ⚠️ **One machine.** Ratios travel well between machines; absolute times do not.
+- ⚠️ **A clean workbook.** Volatile cells anywhere in the workbook change the
+  cost of every write: the first run J left 500 volatile UDF cells on a
+  scratch sheet, and two of its groups had to be measured again.
 - 🧪 Figures marked *estimate* extrapolate a measured growth rate to a larger size.
 
 ## ⏱️ Clocks available to VBA

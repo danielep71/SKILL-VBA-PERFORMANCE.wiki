@@ -2,7 +2,7 @@
 
 ![Evidence](https://img.shields.io/badge/evidence-measured-2ea44f?style=flat-square)
 ![Excel](https://img.shields.io/badge/Excel_365-64--bit-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
-![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93H-0969da?style=flat-square)
+![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93J-0969da?style=flat-square)
 ![Method](https://img.shields.io/badge/method-median_of_5%2C_ABAB-6f42c1?style=flat-square)
 ![Cross-check](https://img.shields.io/badge/cross--checked-VBA_Performance_Manager-8250df?style=flat-square)
 
@@ -32,6 +32,7 @@ absolute times, and quote two significant figures. See
 
 | | Pattern | Measured cost | Fix | Page |
 | --- | --- | --- | --- | --- |
+| 🔴 | Writing cells while the workbook holds volatile cells | 5-5.6 ms per write for 500 volatile UDF cells (103x non-volatile) | Drop `Application.Volatile`; calculation manual, one `Calculate` | [Working with Excel](Working-with-Excel) |
 | 🔴 | Large array passed `ByVal ... As Variant` | 3.4 ms per call (26,000x `ByRef`) | `ByRef` | [Passing Data](Passing-Data) |
 | 🔴 | Linear search once per row | 650 us per search in 100,000 values (1,100x binary search) | Binary search or `Dictionary` | [Searching, Sorting and Collections](Searching-Sorting-and-Collections) |
 | 🔴 | `col(i)` in `For i = 1 To col.Count` | 27 us per read at 20,000 items (520x `For Each`) | `For Each` | [Searching, Sorting and Collections](Searching-Sorting-and-Collections) |
@@ -39,7 +40,14 @@ absolute times, and quote two significant figures. See
 | 🔴 | `DoEvents` on every pass | 46 us per call (1,700x) | Every 1,000 passes | [Working with Excel](Working-with-Excel) |
 | 🔴 | `S = S & X` in a loop | 11x a buffer at 10,000 pieces, 35x at 30,000 | `Join` or a `Mid$` buffer | [Strings](Strings) |
 | 🔴 | `ADODB.Stream` `ReadText` of a large UTF-8 file | 11.3 s for 10 MB (700x `MultiByteToWideChar`) | `Get` + one API call | [Files and CSV](Files-and-CSV) |
-| 🔴 | Writing cells one at a time | 1.1 s for 5,000 x 8 values (22x one `Range.Value`) | One 2-D array write | [Working with Excel](Working-with-Excel) |
+| 🔴 | `Select` + `ActiveCell` with `ScreenUpdating` on | 1.6 ms per cell (55x a direct write) | Write through the range; screen off | [Working with Excel](Working-with-Excel) |
+| 🔴 | Deleting rows in a loop | 0.86 ms per row (152x an array rebuild; a `Union` was 3.5x slower still) | Rebuild the kept rows in an array (a block of values), or sort and delete one block | [Working with Excel](Working-with-Excel) |
+| 🔴 | Writing cells that formulas depend on, no guard | 0.62 ms per write (17.5x with the three guards off, 350x one block write) | Calculation manual first, then screen and events | [Working with Excel](Working-with-Excel) |
+| 🔴 | `Range.Find` per lookup | 0.57 ms per call at 1,000 rows, 58 ms at 100,000 (46-106x `VLookup`) | `Match(k, keys, 1)` on sorted keys, binary search, or a `Dictionary` | [Working with Excel](Working-with-Excel) |
+| 🔴 | Formatting cells one at a time | 184 us per cell (595x one call on the block) | Format the block once | [Working with Excel](Working-with-Excel) |
+| 🔴 | Reading and writing cells one at a time | 31 us per row (42-46x one block, at any size) | One `.Value2` read and one write | [Working with Excel](Working-with-Excel) |
+| 🔴 | `Evaluate` or `[A1]` per row | 30 us per call (260-290x VBA) | Read once; one `Evaluate` over the block | [Working with Excel](Working-with-Excel) |
+| 🔴 | Exact `VLookup` / `Match` per row | 12 us per lookup at 1,000 rows, 0.55 ms at 100,000 | Sorted keys: `Match(k, keys, 1)`; above 250 lookups: a `Dictionary` | [Working with Excel](Working-with-Excel) |
 | 🟠 | `WorksheetFunction` in a loop | 2.2 us per call (25-32x VBA) | Compute in VBA | [Working with Excel](Working-with-Excel) |
 | 🟠 | Calls through `As Object` | 1.4-1.6 us per call (19x typed) | Declare the type | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
 | 🟠 | Any `Declare` API call | 1.7 us per call (42x a VBA call) | Keep out of hot loops | [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) |
@@ -57,7 +65,7 @@ absolute times, and quote two significant figures. See
 | Topic | What it covers |
 | --- | --- |
 | 📏 [Measurement Method](Measurement-Method) | How every figure was obtained, how far to trust it, how to repeat a run |
-| 📊 [Working with Excel](Working-with-Excel) | `WorksheetFunction`, `DoEvents`, `Range.Value` arrays, Excel state, default members |
+| 📊 [Working with Excel](Working-with-Excel) | `WorksheetFunction`, `DoEvents`, cells and formatting, row deletes, lookups, `Evaluate`, calculation, volatile functions, Excel state |
 | 📦 [Passing Data](Passing-Data) | `ByVal` and `ByRef` for arrays, strings, objects and class fields |
 | 🔤 [Strings](Strings) | Concatenation, scanning, `Like` against `RegExp`, number parsing |
 | 🔢 [Numbers and Dates](Numbers-and-Dates) | Date functions, rounding, division, precision, powers |

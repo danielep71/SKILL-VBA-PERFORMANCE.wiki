@@ -1,8 +1,8 @@
 # 🧰 Skill Rules
 
 ![Rules](https://img.shields.io/badge/checker_rules-PERF001%E2%80%93PERF025-0969da?style=flat-square)
-![Measured](https://img.shields.io/badge/measured-13_of_25-2ea44f?style=flat-square)
-![To measure](https://img.shields.io/badge/to_measure-11_of_25-dbab09?style=flat-square)
+![Measured](https://img.shields.io/badge/measured-21_of_25-2ea44f?style=flat-square)
+![To measure](https://img.shields.io/badge/to_measure-3_of_25-dbab09?style=flat-square)
 ![Correctness](https://img.shields.io/badge/correctness_only-1-d73a49?style=flat-square)
 
 The `vba-performance` skill finds slow patterns with a static checker
@@ -18,16 +18,16 @@ estimates, not measurements.
 
 | Rule | Severity | Pattern | Status |
 | --- | --- | --- | --- |
-| `PERF001` | MEDIUM (HIGH in a loop) | `.Select` / `.Activate`; `Selection` / `ActiveCell` reads | 🧪 |
-| `PERF002` | HIGH | `Range` / `Cells` / `.Value` / `.Font` ... inside a loop | 📏 writes: 22x per cell, 4.4x per row ([Files and CSV](Files-and-CSV)); 🧪 reads, sizes, formatting |
-| `PERF005` | HIGH | Rows or cells deleted or inserted inside a loop | 🧪 |
-| `PERF006` | MEDIUM | `.Copy` / `.Paste` / `.PasteSpecial` (clipboard) | 🧪 |
-| `PERF007` | HIGH | `VLookup` / `Match` / `CountIf` / `.Find` inside a loop | 📏 per call ([Working with Excel](Working-with-Excel)); 🧪 against table size |
-| `PERF008` | MEDIUM | `Evaluate` / `[A1]` inside a loop | 🧪 |
-| `PERF010` | HIGH | `Calculate` inside a loop | 🧪 |
-| `PERF012` | MEDIUM | Whole column or row (`Range("A:A")`, `.EntireColumn.Value`) | 🧪 |
-| `PERF013` | MEDIUM | `Application.Volatile` | 🧪 |
-| `PERF021` | MEDIUM | Sheet writes in a loop with no `ScreenUpdating = False` | 📏 1.5x on one bulk write ([Files and CSV](Files-and-CSV)); 🧪 with formulas and events |
+| `PERF001` | MEDIUM (HIGH in a loop) | `.Select` / `.Activate`; `Selection` / `ActiveCell` reads | 📏 2.5x; 55x with `ScreenUpdating` on ([Working with Excel](Working-with-Excel)) |
+| `PERF002` | HIGH | `Range` / `Cells` / `.Value` / `.Font` ... inside a loop | 📏 31 us per row, 42-46x at any size; formatting per cell 595x ([Working with Excel](Working-with-Excel)) |
+| `PERF005` | HIGH | Rows or cells deleted or inserted inside a loop | 📏 0.86 ms per delete, 152x an array rebuild; `Union` no fix ([Working with Excel](Working-with-Excel)) |
+| `PERF006` | MEDIUM | `.Copy` / `.Paste` / `.PasteSpecial` (clipboard) | 📏 no speed cost (1.0-1.55x); side effects only ([Working with Excel](Working-with-Excel)) |
+| `PERF007` | HIGH | `VLookup` / `Match` / `CountIf` / `.Find` inside a loop | 📏 `VLookup` 12 us to 0.55 ms per lookup with table size; `Find` 46-106x `VLookup` ([Working with Excel](Working-with-Excel)) |
+| `PERF008` | MEDIUM | `Evaluate` / `[A1]` inside a loop | 📏 30 us per call, 260-290x VBA ([Working with Excel](Working-with-Excel)) |
+| `PERF010` | HIGH | `Calculate` inside a loop | 📏 11x once after the loop; 137x one block write ([Working with Excel](Working-with-Excel)) |
+| `PERF012` | MEDIUM | Whole column or row (`Range("A:A")`, `.EntireColumn.Value`) | 📏 43x to read and scan in VBA; none inside `Match` / `CountIf` ([Working with Excel](Working-with-Excel)) |
+| `PERF013` | MEDIUM | `Application.Volatile` | 📏 every write recalculates every cell: 10 us each, 103x non-volatile ([Working with Excel](Working-with-Excel)) |
+| `PERF021` | MEDIUM | Sheet writes in a loop with no `ScreenUpdating = False` | 📏 with formulas: calculation manual 3.9x, screen and events 1.2x each, all three 17.5x; 1.8x formatting per row, 22x `Select` per cell ([Working with Excel](Working-with-Excel)) |
 | `PERF022` | MEDIUM | `ScreenUpdating` / `Calculation` / `EnableEvents` turned off and never restored | ⚠️ correctness ([Working with Excel](Working-with-Excel)) |
 
 ### 🧮 Pure VBA
@@ -49,12 +49,12 @@ estimates, not measurements.
 | `PERF024` | LOW | `Do While` / `While` condition with `.Count` / `UBound` / `Len` | 🧪 |
 | `PERF025` | planned | `ByVal ... As Variant` indexed as an array | 📏 26,000x ([Passing Data](Passing-Data)) |
 
-## 🧪 Rules still to be measured
+## 🔬 Rules in detail
 
-Each section gives the slow form, the fix the skill proposes, the skill's
-estimate, and what the measurement will compare.
+Each section gives the slow form and the fix the skill proposes, then the
+measured figures (📏) or what is still to be measured (🧪).
 
-### 🧪 `PERF002` — reading and writing cells one at a time
+### 📏 `PERF002` — reading, writing and formatting cells one at a time
 
 The skill's most common finding. Every `Range`, `Cells` or `.Value` call
 crosses into Excel.
@@ -77,15 +77,17 @@ Ws.Range(Ws.Cells(2, 1), Ws.Cells(LastRow, 3)).Value2 = Data
 | | |
 | --- | --- |
 | Skill estimate | 10x-1,000x on thousands of rows |
+| 📏 Run I | Read and write per row: **31 us per row** (about 27 us per write, 3.6 us per read); **42x / 46x / 44x** one block at 1,000 / 10,000 / 100,000 rows: the ratio stays, the cost is linear |
+| 📏 Run I | Formatting 2,000 x 6 cells: per row **117x**, per cell **595x** one call on the block |
 | 📏 Run H | Writing 5,000 x 8 values: per cell 1.1 s, per row 0.23 s, one `Range.Value` 51 ms (**22x** and **4.4x**) |
-| To measure (run I) | Per-cell reads; read and write at 1,000, 10,000 and 100,000 rows; `.Value` against `.Value2`; per-row against per-block formatting |
 
 > [!WARNING]
-> `Range.Value` returns a 1-based 2-D array even for one column, and a scalar
-> for a single cell. Writing the array back turns formulas in the block into
-> values. `.Value2` returns dates and currency as `Double`.
+> 📏 A one-cell range returns a scalar, not an array. Writing the array back
+> turns formulas in the block into values. `.Value2` returns dates and
+> currency as `Double`; `.Value` rounds currency cells to 4 decimals
+> (1.23456 → 1.2346).
 
-### 🧪 `PERF001` / `PERF006` — `Select`, `Activate` and the clipboard
+### 📏 `PERF001` / `PERF006` — `Select`, `Activate` and the clipboard
 
 ```vb
 ' ❌ recorder style
@@ -103,35 +105,62 @@ End With
 
 | | |
 | --- | --- |
-| To measure | `Select` + `Copy` + `PasteSpecial` against a direct `Value2` assignment, and against `Copy Destination:=` (formats and formulas, no clipboard) |
+| 📏 `Select` (run I) | `.Select` + `ActiveCell` per cell: **2.5x** a direct write with `ScreenUpdating` off (44 us per `Select`); **55x** with it on (1.6 ms per call) |
+| 📏 Clipboard (run I) | Copying 10,000 x 5 values: `Copy Destination:=` 23 ms (fastest), `PasteSpecial` 26 ms, recorder style 32 ms, `.Value2 = .Value2` 35 ms: **no speed cost** |
 
-### 🧪 `PERF005` — deleting rows in a loop
+> [!NOTE]
+> Avoid the clipboard for its side effects, not for speed: it replaces what
+> the user copied, fails when another program holds it, and leaves Excel in
+> copy mode until `Application.CutCopyMode = False`. `Copy Destination:=`
+> copies formats and formulas without the clipboard.
+
+### 📏 `PERF005` — deleting rows in a loop
 
 ```vb
-' ❌ the sheet shifts on every delete
+' ❌ the sheet shifts on every delete: 0.86 ms each
 For r = LastRow To 2 Step -1
-    If Ws.Cells(r, 1).Value = "X" Then Ws.Rows(r).Delete
+    If Ws.Cells(r, 1).Value2 = "X" Then Ws.Rows(r).Delete
 Next r
 
-' ✅ collect, delete once
-Dim Doomed As Range
-For r = 2 To LastRow
-    If Ws.Cells(r, 1).Value2 = "X" Then
-        If Doomed Is Nothing Then Set Doomed = Ws.Cells(r, 1) Else Set Doomed = Union(Doomed, Ws.Cells(r, 1))
+' ✅ an isolated block of values: keep the rows you want in an array, write once
+Dim Block As Range, Data As Variant, Kept() As Variant, r As Long, c As Long, k As Long
+Set Block = Ws.Range("A2", Ws.Cells(LastRow, LastCol))
+Data = Block.Value2
+ReDim Kept(1 To UBound(Data, 1), 1 To UBound(Data, 2))
+For r = 1 To UBound(Data, 1)
+    If Data(r, 1) <> "X" Then
+        k = k + 1
+        For c = 1 To UBound(Data, 2)
+            Kept(k, c) = Data(r, c)
+        Next c
     End If
 Next r
-If Not Doomed Is Nothing Then Doomed.EntireRow.Delete
+Block.ClearContents
+If k > 0 Then Block.Resize(k).Value2 = Kept
 ```
 
-| | |
-| --- | --- |
-| To measure | Row-by-row delete against one `Union` delete, against rewriting the kept rows as an array, against `AutoFilter` + delete visible rows; with scattered and with contiguous rows (`Union` slows down with thousands of areas) |
+📏 Run I, 2,500 scattered rows deleted out of 5,000:
 
-### 🧪 `PERF007` — lookups against a table, per row
+| Method | Median | Ratio |
+| --- | --- | --- |
+| ✅ array: keep rows, clear, one write | 14 ms | 1.0x |
+| `Rows(r).Delete` in a loop, bottom up | 2.1 s | 152x |
+| `AutoFilter`, delete the visible rows | 2.2 s | 157x |
+| ❌ one `Union` of the rows, one `Delete` | **7.6 s** | **538x** |
 
-📏 Already measured: any `WorksheetFunction` call costs about 2.2 us. Still
-open: `VLookup` and `Match` also scan the table, so their cost grows with its
-size.
+> [!WARNING]
+> `Union` and `AutoFilter` are **not** faster than the loop when the rows
+> are scattered: `Union` of 2,500 areas was 3.5x slower. Use them only when
+> the rows already form a few blocks. The array rebuild rewrites values in
+> place: it fits only an isolated block of values. With formulas, row
+> formatting or other columns on the same rows, sort so the rows to delete
+> form one block and delete it in one call. A top-down `For` loop skips rows
+> (📏 N N Y N N Y left N Y N Y).
+
+### 📏 `PERF007` — lookups against a table, per row
+
+`VLookup` and `Match` scan the table, so their cost grows with its size;
+`Find` is far slower still.
 
 ```vb
 ' ❌ rows x table
@@ -158,9 +187,24 @@ Next RowIndex
 
 | | |
 | --- | --- |
-| To measure | `Application.VLookup` and `Match` per row, with tables of 1,000, 10,000 and 100,000 rows, against a `Dictionary` index and against `XLOOKUP` / `MATCH` on a sorted range |
+| 📏 Run J | Exact `VLookup`: **12 us** per lookup at 1,000 rows, **53 us** at 10,000, **0.55 ms** at 100,000 (half the keys missing) |
+| 📏 Run J | `Range.Find`: **46-106x** `VLookup` (0.57 ms to 58 ms per lookup) |
+| 📏 Run J | `Match(k, keys, 1)` on sorted keys, then a check: **15 us** at any size; one read and a binary search: the fastest up to 10,000 rows |
+| 📏 Run J | `Dictionary`: building it costs about **1.4 us per row**, so it pays off above about **250 lookups** (3.3x faster at 1,000 lookups in 1,000 rows, 2.5x slower at 100 in 100,000) |
 
-### 🧪 `PERF008` / `PERF010` / `PERF012` — `Evaluate`, `Calculate`, whole columns
+### 📏 `PERF012` — whole columns
+
+```vb
+Data = Ws.Range("A:A").Value2                              ' ❌ 1,048,576 cells
+Data = Ws.Range("A1", Ws.Cells(Ws.Rows.Count, 1).End(xlUp)).Value2   ' ✅ the used block
+```
+
+| | |
+| --- | --- |
+| 📏 Run I | Reading 10,000 values and summing them in a loop to `UBound`: `Range("A:A").Value2` 63 ms, used block 1.5 ms (**43x**, read and scan timed together) |
+| 📏 Run I | 200 `Match` and `CountIf` over `A:A` against the used block: **same time**. Excel stops at the used range: a whole column inside a worksheet function costs nothing |
+
+### 📏 `PERF008` / `PERF010` — `Evaluate`, `Calculate`
 
 ```vb
 ' ❌
@@ -168,18 +212,22 @@ For r = 1 To n
     Results(r) = Evaluate("SUM(A" & r & ":J" & r & ")")   ' parses a formula per row
     Ws.Calculate                                           ' recalculates per row
 Next r
-Data = Ws.Range("A:A").Value                               ' 1,048,576 cells
 
 ' ✅
 Ws.Calculate                                               ' once, after the loop
-Data = Ws.Range("A1", Ws.Cells(Ws.Rows.Count, 1).End(xlUp)).Value2
 ```
 
 | | |
 | --- | --- |
-| To measure | `Evaluate` per row against VBA arithmetic and against one array `Evaluate`; `Calculate` per row against once; `Range("A:A").Value` against the used block |
+| 📏 Run J | `Evaluate` per row **30-33 us**, `[B1]` per row 30 us: **260-290x** the same arithmetic in VBA; one array `Evaluate` over the block 1.4x |
+| 📏 Run J | `Application.Calculate` after each of 300 writes: **11x** once after the loop, **137x** one block write; with 500 volatile UDF cells elsewhere, 13.5x more |
 
-### 🧪 `PERF013` — volatile UDFs
+> [!WARNING]
+> 📏 `[A1]` and `Application.Evaluate` read the **active** sheet. `Range.Calculate`
+> leaves dependants outside the range stale; `Worksheet.Calculate` leaves
+> volatile cells on other sheets stale.
+
+### 📏 `PERF013` — volatile UDFs
 
 ```vb
 ' ❌ recalculates on every change anywhere in the workbook
@@ -196,18 +244,24 @@ End Function
 
 | | |
 | --- | --- |
-| To measure | Recalculation time after editing an unrelated cell, with 10,000 volatile and non-volatile UDF calls |
+| 📏 Run J | One write to an unrelated cell recalculated all 500 volatile UDF cells (0 when not volatile): about **10 us per cell**, 5.1 ms per write, **103x** |
+| 📏 Run J | The same 500 cells with calculation manual during the writes and one `Calculate` at the end: 1.7x the non-volatile case |
 
 > [!WARNING]
 > Removing `Application.Volatile` changes **when** the function recalculates:
 > if it reads anything not passed as an argument, it will show stale values.
 
-### 🧪 `PERF021` — sheet writes without `ScreenUpdating = False`
+### 📏 `PERF021` — sheet writes without the state guards
 
 | | |
 | --- | --- |
 | 📏 Run H | One `Range.Value` of 5,000 x 8 values: 76 ms with `ScreenUpdating` on, 51 ms off (**1.5x**). Writing in one block matters far more (22x) than the guard |
-| To measure (run J) | Per-cell formatting with `ScreenUpdating` on and off; `Calculation` automatic against manual with dependent formulas; `EnableEvents` with a `Worksheet_Change` handler |
+| 📏 Run I | Formatting per row with `ScreenUpdating` on: **1.8x** off |
+| 📏 Run J | 1,000 writes feeding formulas, a change handler on: no guard 0.62 s; calculation manual alone **3.9x**; `ScreenUpdating` or `EnableEvents` off alone **1.2x** each; all three **17.5x**; one block write **350x** |
+| 📏 Run J | The same with 500 volatile UDF cells on another sheet and no guard: **5.6 s**, 9x |
+
+Turn calculation to manual first; it is the guard that pays. Restore all
+three on the clean exit and in the error handler (`PERF022`).
 
 ### 🧪 `PERF004` — `ReDim Preserve` inside a loop
 
@@ -264,8 +318,8 @@ Loop
 | Run | Covers | Status |
 | --- | --- | --- |
 | H | CSV read and decode, parsing, one `Range.Value` with `ScreenUpdating` on and off, per-row and per-cell writes, export (`M_BookBench7.bas`) | ✅ done |
-| I | `PERF002` at three sizes, `.Value` against `.Value2`, formatting; `PERF001` / `PERF006` clipboard; `PERF005` row deletes; `PERF012` whole columns | 🧪 planned |
-| J | `PERF007` lookups against table size; `PERF008` `Evaluate`; `PERF010` `Calculate`; `PERF013` volatile UDFs; `PERF021` state guards with formulas and events | 🧪 planned |
+| I | `PERF002` at three sizes, `.Value` against `.Value2`, formatting; `PERF001` / `PERF006` clipboard; `PERF005` row deletes; `PERF012` whole columns (`M_BookBench8.bas`) | ✅ done |
+| J | `PERF007` lookups against table size; `PERF008` `Evaluate`; `PERF010` `Calculate`; `PERF013` volatile UDFs; `PERF021` state guards with formulas and events (`M_BookBench9.bas`, `cBench9Events.cls`) | ✅ done |
 | K | `PERF004` `ReDim Preserve`; `PERF020` `Debug.Print`; `PERF024` loop conditions; `IIf`; `PERF011` other objects | 🧪 planned |
 
 Each run follows the [Measurement Method](Measurement-Method), and each result

@@ -14,6 +14,16 @@ wrong state. 📏 marks traps reproduced in Excel 365 64-bit.
 | `End` | Skips error handlers: `Calculation`, `ScreenUpdating`, `EnableEvents` stay off | [Working with Excel](Working-with-Excel) |
 | 📏 A missing `Set` | `v = Range("A1")` copies the default value silently | [Working with Excel](Working-with-Excel) |
 | `Debug.Assert False` left in code | Stops the user's macro in the editor | [Working with Excel](Working-with-Excel) |
+| 📏 `.Value` on a currency cell | Rounded to 4 decimals: 1.23456 → 1.2346; `.Value2` is exact | [Working with Excel](Working-with-Excel) |
+| 📏 Writing a block back with `.Value` | Formulas in the block become values | [Working with Excel](Working-with-Excel) |
+| 📏 A one-cell range | `.Value2` returns a scalar, not an array | [Working with Excel](Working-with-Excel) |
+| 📏 Deleting rows top-down | Skips the row after each delete | [Working with Excel](Working-with-Excel) |
+| 📏 `SpecialCells` with nothing to return | Error 1004 | [Working with Excel](Working-with-Excel) |
+| 📏 `Application.Evaluate` and `[A1]` | Read the active sheet, not the one the code means | [Working with Excel](Working-with-Excel) |
+| 📏 Approximate lookups (`VLookup(..., True)`, `Match(..., 1)`) | Need keys sorted ascending: on descending keys `VLookup` returned `#N/A` | [Working with Excel](Working-with-Excel) |
+| 📏 `Range.Calculate` | Dependants outside the range keep their old values | [Working with Excel](Working-with-Excel) |
+| 📏 `Worksheet.Calculate` | Volatile cells on other sheets stay stale | [Working with Excel](Working-with-Excel) |
+| 📏 A change handler after a switch to block writes | One event for the whole block: `Target` holds every cell | [Working with Excel](Working-with-Excel) |
 | `And` / `Or` do not short-circuit | `If i <= UBound(a) And a(i) > 0` still evaluates `a(i)`: use nested `If` | — |
 | `IIf`, `Choose`, `Switch` evaluate every argument | Side effects and errors in every branch | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
 | `Dim` inside a loop | Does not reset the variable on each pass: removing `x = 0` changes results | — |
