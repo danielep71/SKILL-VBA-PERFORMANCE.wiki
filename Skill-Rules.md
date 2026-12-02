@@ -47,7 +47,21 @@ estimates, not measurements.
 | `PERF020` | LOW | `Debug.Print` in a loop | 📏 0.45-1.8 ms per line with the editor open, 10,700-24,000x; nothing behind a `False` constant or `#If` ([Working with Excel](Working-with-Excel)) |
 | `PERF023` | INFO | Three or more nested loops | 📏 quadratic growth ([Searching, Sorting and Collections](Searching-Sorting-and-Collections)) |
 | `PERF024` | LOW | `Do While` / `While` condition with `.Count` / `UBound` / `Len` | 📏 `UBound` / `Len` a few ns, `Collection.Count` 2x; `End(xlUp)` 7 us and `UsedRange` 0.2 ms per pass ([Working with Excel](Working-with-Excel)) |
-| `PERF025` | planned | `ByVal ... As Variant` indexed as an array | 📏 26,000x ([Passing Data](Passing-Data)) |
+| `PERF025` | LOW (HIGH when the procedure walks the array or indexes it in 2-D and is called inside a loop in the same file) | `ByVal ... As Variant` (or untyped `ByVal`) indexed as an array | 📏 3.4 ms per call for 10,000 x 20, 26,000x `ByRef` ([Passing Data](Passing-Data)) |
+
+> [!NOTE]
+> Severities are the defaults. A finding of a rule that reports a statement
+> inside a loop drops one level (HIGH to MEDIUM, MEDIUM to LOW, LOW to INFO)
+> when every open loop is small and fixed: `For` with numeric literal bounds
+> and at most 10 passes, or `For Each` over an `Array(...)` of at most 10
+> items. A small loop inside a large one keeps its level.
+
+> [!TIP]
+> Save the first run with `--json > before.json` and re-run after the fix
+> with `--baseline before.json`: only the findings that are new or more
+> severe than before are listed, matched within each file by rule,
+> procedure and code (line numbers do not matter), with counts of the fixed
+> and unchanged ones. `--fail-on` counts only the listed findings.
 
 ## 🔬 Rules in detail
 
@@ -294,6 +308,29 @@ code, but MEDIUM rather than HIGH is the severity the figures support (a
 v1.1.0 candidate, with no finding for the doubling form, which the checker
 flags today). Sizing to an upper bound, such as the rows of the source, is
 the simplest fix.
+
+### 📏 `PERF025` — a large array passed `ByVal`
+
+```vb
+' ❌ copies the whole table on every call from the loop
+Private Function FindRow(ByVal Data As Variant, ByVal Key As String) As Long
+
+' ✅ passes a reference; the callee only reads the table
+Private Function FindRow(ByRef Data As Variant, ByVal Key As String) As Long
+```
+
+| | |
+| --- | --- |
+| 📏 Runs A, C | 10,000 x 20 `Variant` array: **3.4 ms per call** `ByVal`, 131 ns `ByRef` (**26,000x**); 100,000 calls spend about 340 s copying |
+| 📏 Run A | 100,000-character `String`: 4.9 us `ByVal`, 48 ns `ByRef` (100x): no rule, small unless the strings are very long |
+
+The checker cannot know how large the array is, so the severity comes from
+how the parameter is used: HIGH when the procedure walks it
+(`For ... To UBound(X)`) or indexes it in 2-D **and** is called inside a loop
+in the same file; LOW for a 2-3 item tuple read by constant index or a
+procedure never called in a loop. On 18 public VBA projects: 133 findings, 17
+HIGH. Keep `ByVal` when the callee assigns into the array; then copy only what
+it changes.
 
 ### 📏 `PERF020` / `PERF024` / `PERF018` — output, loop conditions and `IIf`
 

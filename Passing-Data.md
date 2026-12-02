@@ -25,6 +25,10 @@ Private Function FindRow(ByRef Data As Variant, ByVal Key As String) As Long
 > three-element tuples, where the copy is negligible. The cost needs both a
 > large array **and** many calls.
 
+The checker reports this shape as `PERF025`: HIGH when the procedure walks
+the array or indexes it in 2-D and is called inside a loop in the same file,
+LOW otherwise ([Skill Rules](Skill-Rules)).
+
 ## 🟠 Long strings passed `ByVal`
 
 📏 A 100,000-character `String` passed `ByVal`: **4.9 us per call**, 100x
