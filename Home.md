@@ -5,12 +5,23 @@
 ![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93K-0969da?style=flat-square)
 ![Method](https://img.shields.io/badge/method-median_of_5%2C_ABAB-6f42c1?style=flat-square)
 ![Cross-check](https://img.shields.io/badge/cross--checked-VBA_Performance_Manager-8250df?style=flat-square)
+![Release](https://img.shields.io/badge/matches_release-v1.0.0-6f42c1?style=flat-square)
 
 Advice about VBA speed is easy to find and hard to trust: much of it was written
 for Visual Basic 6 on 32-bit Windows. These pages keep what was **timed on
 current Excel**, explain the traps that change results while optimizing, and
 list the rules of the `vba-performance` skill with their measurement status:
 📏 measured, or 🧪 still to be measured.
+
+## 🚀 Start here
+
+| I want to | Go to |
+| --- | --- |
+| Install the skill and run the checker | [Quick start in the README](https://github.com/danielep71/SKILL-VBA-PERFORMANCE#quick-start) |
+| Understand a checker finding | [Skill Rules](Skill-Rules) |
+| Speed up a slow macro by hand | The cost table below, then the page it names |
+| Optimize without changing results | [Correctness Traps](Correctness-Traps) |
+| Repeat or extend a measurement | [Measurement Method](Measurement-Method) |
 
 ## 🧭 How to read the pages
 
@@ -52,7 +63,7 @@ absolute times, and quote two significant figures. See
 | 🔴 | Reading and writing cells one at a time | 31 us per row (42-46x one block, at any size) | One `.Value2` read and one write | [Working with Excel](Working-with-Excel) |
 | 🔴 | `Evaluate` or `[A1]` per row | 30 us per call (260-290x VBA) | Read once; one `Evaluate` over the block | [Working with Excel](Working-with-Excel) |
 | 🔴 | Exact `VLookup` / `Match` per row | 12 us per lookup at 1,000 rows, 0.55 ms at 100,000 | Sorted keys: `Match(k, keys, 1)`; above 250 lookups: a `Dictionary` | [Working with Excel](Working-with-Excel) |
-| 🟠 | `FileSystemObject` created on every pass | 7-10 us per creation (6-10x one reused) | Create it once | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
+| 🟠 | `FileSystemObject` created on every pass | 7-10 us more per pass than one reused (6-10x) | Create it once | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
 | 🟠 | `End(xlUp)` in a loop condition | 7 us per pass (230-360x a local copy) | Read the last row once | [Working with Excel](Working-with-Excel) |
 | 🟠 | `WorksheetFunction` in a loop | 2.2 us per call (25-32x VBA) | Compute in VBA | [Working with Excel](Working-with-Excel) |
 | 🟠 | Calls through `As Object` | 1.4-1.6 us per call (19x typed) | Declare the type | [Calls, Classes and Binding](Calls-Classes-and-Binding) |
@@ -88,6 +99,9 @@ absolute times, and quote two significant figures. See
 
 - Raw results and benchmark modules: [`docs/benchmarks/`](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/tree/main/docs/benchmarks)
 - Running record with every figure: [`docs/RECOMMENDATIONS.md`](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/blob/main/docs/RECOMMENDATIONS.md)
+- Release: these pages match the rules and severities of release `v1.0.0`
+  (`PERF001`-`PERF025`); see the
+  [releases](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/releases) for what changed since.
 - Part of the tips measured come from Francesco Balena, *I trucchi di Visual
   Basic 6* (chapters 1-4, 9-11 and 15); the rest from the skill's own rules and
   from reviews of real VBA projects.

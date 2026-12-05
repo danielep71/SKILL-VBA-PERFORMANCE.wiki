@@ -1,6 +1,6 @@
 # 📏 Measurement Method
 
-![Runs](https://img.shields.io/badge/benchmark_runs-7-0969da?style=flat-square)
+![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93K-0969da?style=flat-square)
 ![Host](https://img.shields.io/badge/Excel_365-16.0_build_20723-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
 ![Bitness](https://img.shields.io/badge/Office-64--bit-555?style=flat-square)
 ![Cross-check](https://img.shields.io/badge/agreement-4--8%25_time%2C_2%25_ratio-2ea44f?style=flat-square)

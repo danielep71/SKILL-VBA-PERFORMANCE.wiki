@@ -5,12 +5,30 @@
 ![To measure](https://img.shields.io/badge/to_measure-0_of_25-2ea44f?style=flat-square)
 ![Correctness](https://img.shields.io/badge/correctness_only-1-d73a49?style=flat-square)
 
-The `vba-performance` skill finds slow patterns with a static checker
+These pages match release `v1.0.0`: 25 rules, severities as in the checker's
+`--list-rules`. The `vba-performance` skill finds slow patterns with a static checker
 (`check_vba_perf.py`) and fixes them with the patterns in
 `references/patterns.md`. This page lists every rule with its measurement
 status: 📏 timed on Excel 365 64-bit (see the linked page), or 🧪 recommended
 from experience and **still to be measured**. 🧪 figures are the skill's
 estimates, not measurements.
+
+## 🗂️ On this page
+
+- [📋 All rules at a glance](#-all-rules-at-a-glance)
+- [🔬 Rules in detail](#-rules-in-detail)
+  - [📏 `PERF002` — reading, writing and formatting cells one at a time](#-perf002--reading-writing-and-formatting-cells-one-at-a-time)
+  - [📏 `PERF001` / `PERF006` — `Select`, `Activate` and the clipboard](#-perf001--perf006--select-activate-and-the-clipboard)
+  - [📏 `PERF005` — deleting rows in a loop](#-perf005--deleting-rows-in-a-loop)
+  - [📏 `PERF007` — lookups against a table, per row](#-perf007--lookups-against-a-table-per-row)
+  - [📏 `PERF012` — whole columns](#-perf012--whole-columns)
+  - [📏 `PERF008` / `PERF010` — `Evaluate`, `Calculate`](#-perf008--perf010--evaluate-calculate)
+  - [📏 `PERF013` — volatile UDFs](#-perf013--volatile-udfs)
+  - [📏 `PERF021` — sheet writes without the state guards](#-perf021--sheet-writes-without-the-state-guards)
+  - [📏 `PERF004` — `ReDim Preserve` inside a loop](#-perf004--redim-preserve-inside-a-loop)
+  - [📏 `PERF025` — a large array passed `ByVal`](#-perf025--a-large-array-passed-byval)
+  - [📏 `PERF020` / `PERF024` / `PERF018` — output, loop conditions and `IIf`](#-perf020--perf024--perf018--output-loop-conditions-and-iif)
+- [🗺️ Measurement plan](#-measurement-plan)
 
 ## 📋 All rules at a glance
 
@@ -18,10 +36,10 @@ estimates, not measurements.
 
 | Rule | Severity | Pattern | Status |
 | --- | --- | --- | --- |
-| `PERF001` | MEDIUM (HIGH in a loop) | `.Select` / `.Activate`; `Selection` / `ActiveCell` reads | 📏 2.5x; 55x with `ScreenUpdating` on ([Working with Excel](Working-with-Excel)) |
+| `PERF001` | MEDIUM (HIGH in a loop); `Selection` / `ActiveCell` reads LOW (MEDIUM in a loop) | `.Select` / `.Activate`; `Selection` / `ActiveCell` reads | 📏 2.5x; 55x with `ScreenUpdating` on ([Working with Excel](Working-with-Excel)) |
 | `PERF002` | HIGH | `Range` / `Cells` / `.Value` / `.Font` ... inside a loop | 📏 31 us per row, 42-46x at any size; formatting per cell 595x ([Working with Excel](Working-with-Excel)) |
 | `PERF005` | HIGH | Rows or cells deleted or inserted inside a loop | 📏 0.86 ms per delete, 152x an array rebuild; `Union` no fix ([Working with Excel](Working-with-Excel)) |
-| `PERF006` | MEDIUM | `.Copy` / `.Paste` / `.PasteSpecial` (clipboard) | 📏 no speed cost (1.0-1.55x); side effects only ([Working with Excel](Working-with-Excel)) |
+| `PERF006` | MEDIUM (HIGH in a loop) | `.Copy` / `.Paste` / `.PasteSpecial` (clipboard) | 📏 no speed cost (1.0-1.55x); side effects only ([Working with Excel](Working-with-Excel)) |
 | `PERF007` | HIGH | `VLookup` / `Match` / `CountIf` / `.Find` inside a loop | 📏 `VLookup` 12 us to 0.55 ms per lookup with table size; `Find` 46-106x `VLookup` ([Working with Excel](Working-with-Excel)) |
 | `PERF008` | MEDIUM | `Evaluate` / `[A1]` inside a loop | 📏 30 us per call, 260-290x VBA ([Working with Excel](Working-with-Excel)) |
 | `PERF010` | HIGH | `Calculate` inside a loop | 📏 11x once after the loop; 137x one block write ([Working with Excel](Working-with-Excel)) |
@@ -37,9 +55,9 @@ estimates, not measurements.
 | `PERF003` | HIGH | `S = S & X` inside a loop | 📏 11-35x ([Strings](Strings)) |
 | `PERF004` | HIGH | `ReDim Preserve` inside a loop | 📏 0.08-0.42 us per item, 2.4-6.7x sizing once; a `Collection` is slower still ([Searching, Sorting and Collections](Searching-Sorting-and-Collections)) |
 | `PERF009` | MEDIUM | `DoEvents` on every iteration | 📏 1,700x ([Working with Excel](Working-with-Excel)) |
-| `PERF011` | LOW | `CreateObject` / `New` inside a loop | 📏 `Scripting.Dictionary` 0.4 ms per creation, `FileSystemObject` 7-10 us ([Calls, Classes and Binding](Calls-Classes-and-Binding)), `RegExp` 3.6 us ([Strings](Strings)), `New Collection` 0.25 us |
+| `PERF011` | LOW | `CreateObject` / `New` inside a loop | 📏 `Scripting.Dictionary` 0.4 ms per creation, `FileSystemObject` 7-10 us more than one reused ([Calls, Classes and Binding](Calls-Classes-and-Binding)), `RegExp` 3.6 us ([Strings](Strings)), `New Collection` 0.25 us |
 | `PERF014` | LOW | Implicit `Variant` (`Dim A, B As Long`) | 📏 not slower in a simple loop; test to repeat ([Numbers and Dates](Numbers-and-Dates)) |
-| `PERF015` | LOW | `As Integer` | 📏 no speed gain; overflow risk ([Numbers and Dates](Numbers-and-Dates)) |
+| `PERF015` | LOW | `As Integer` | 📏 no practical gain (`Integer` 10% faster in a simple loop); overflows at 32,767 ([Numbers and Dates](Numbers-and-Dates)) |
 | `PERF016` | LOW | `Left` / `Mid` / `Trim` ... without `$` in a loop | 📏 1.16x ([Strings](Strings)) |
 | `PERF017` | LOW | `Dim X As New T` | 📏 no speed cost; correctness trap ([Calls, Classes and Binding](Calls-Classes-and-Binding)) |
 | `PERF018` | LOW | `IIf` in a loop | 📏 3.2-3.7x `If`, about 0.1 us per call; `Switch` 5.5x ([Calls, Classes and Binding](Calls-Classes-and-Binding)) |
@@ -304,10 +322,10 @@ ReDim Preserve Items(1 To nItems)
 | 📏 Run K | `Collection.Add`, then a copy into an array: **4-6.5x**, the slowest form |
 
 Not the quadratic cost it is said to be on 64-bit Excel: worth fixing in hot
-code, but MEDIUM rather than HIGH is the severity the figures support (a
-v1.1.0 candidate, with no finding for the doubling form, which the checker
-flags today). Sizing to an upper bound, such as the rows of the source, is
-the simplest fix.
+code, but MEDIUM rather than HIGH is the severity the figures support. Planned
+for v1.1.0 ([#49](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/issues/49)):
+MEDIUM, and no finding for the doubling form, which the checker flags today.
+Sizing to an upper bound, such as the rows of the source, is the simplest fix.
 
 ### 📏 `PERF025` — a large array passed `ByVal`
 
@@ -328,9 +346,9 @@ The checker cannot know how large the array is, so the severity comes from
 how the parameter is used: HIGH when the procedure walks it
 (`For ... To UBound(X)`) or indexes it in 2-D **and** is called inside a loop
 in the same file; LOW for a 2-3 item tuple read by constant index or a
-procedure never called in a loop. On 18 public VBA projects: 133 findings, 17
-HIGH. Keep `ByVal` when the callee assigns into the array; then copy only what
-it changes.
+procedure never called in a loop. In a scan of 18 public VBA projects, only 1 of
+148 such parameters was a real cost (see [Passing Data](Passing-Data)). Keep
+`ByVal` when the callee assigns into the array; then copy only what it changes.
 
 ### 📏 `PERF020` / `PERF024` / `PERF018` — output, loop conditions and `IIf`
 
@@ -357,13 +375,13 @@ Loop
 | | |
 | --- | --- |
 | 📏 Run K | `Debug.Print` per pass: **0.45-1.8 ms** per line with the editor open, **10,700-24,000x**; behind `If` on a `False` constant or inside `#If`: no cost |
-| 📏 Run K | `Application.StatusBar` per pass: **62-72 us**, 980-1,500x (no rule yet: a v1.1.0 candidate) |
+| 📏 Run K | `Application.StatusBar` per pass: **62-72 us**, 980-1,500x (no rule yet; planned for v1.1.0, [#50](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/issues/50)) |
 | 📏 Run K | `Do While i <= UBound(a)` or `Len(s)`: at most 4 ns per pass; `col.Count` 2x; late-bound `d.Count` 17-26x; **`End(xlUp)` 7 us**, **`UsedRange` 0.21 ms** per pass |
 | 📏 Run K | `IIf`: **3.2-3.7x** `If`, about 0.1 us per call; with a function in the other branch, 2.8-2.9x, as it runs every time |
 
-`PERF020` is LOW today, yet one line costs of the order of a row delete: MEDIUM or
-higher is a v1.1.0 candidate, once the cost with the editor closed is
-measured. `PERF024` matters only when the condition calls into Excel or a
+`PERF020` is LOW today, yet one line costs of the order of a row delete: MEDIUM
+is planned for v1.1.0 ([#49](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/issues/49)),
+HIGH if the cost with the editor closed proves close (not yet measured). `PERF024` matters only when the condition calls into Excel or a
 late-bound object; `UBound` and `Len` are not worth a finding. `IIf` stays
 LOW: replace it because both branches run (see
 [Correctness Traps](Correctness-Traps)).
@@ -376,6 +394,7 @@ LOW: replace it because both branches run (see
 | I | `PERF002` at three sizes, `.Value` against `.Value2`, formatting; `PERF001` / `PERF006` clipboard; `PERF005` row deletes; `PERF012` whole columns (`M_BookBench8.bas`) | ✅ done |
 | J | `PERF007` lookups against table size; `PERF008` `Evaluate`; `PERF010` `Calculate`; `PERF013` volatile UDFs; `PERF021` state guards with formulas and events (`M_BookBench9.bas`, `cBench9Events.cls`) | ✅ done |
 | K | `PERF004` `ReDim Preserve`; `PERF020` `Debug.Print` and the status bar; `PERF024` loop conditions; `PERF018` `IIf`; `PERF011` other objects (`M_BookBench10.bas`) | ✅ done |
+| L | Cross-process calls, ADO, `UserForm` lists and arithmetic ([#53](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/issues/53)) | 🗓️ planned |
 
 Each run follows the [Measurement Method](Measurement-Method), and each result
 moves its rule from 🧪 to 📏 on this page.

@@ -71,7 +71,7 @@ Set calc = New cPricer
 | `New Collection` on each pass | 0.24-0.27 us | 1.0-1.1x |
 | ✅ One `FileSystemObject` | 1.2-1.4 us | 4.6-6.4x |
 | ✅ One `Dictionary`, `RemoveAll` on each pass | 1.9-2.9 us | 7-13x |
-| ❌ `CreateObject("Scripting.FileSystemObject")` on each pass | 8.8-11.7 us | 40-45x |
+| ❌ `CreateObject("Scripting.FileSystemObject")` on each pass | 8.8-11.7 us (7-10 us more than one reused) | 40-45x |
 | ❌ `CreateObject("Scripting.Dictionary")` on each pass | **388-421 us** | **1,600-1,800x** |
 
 - 🔴 **A new `Scripting.Dictionary` costs about 0.4 ms**, on both machines:

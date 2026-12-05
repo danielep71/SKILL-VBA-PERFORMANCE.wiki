@@ -154,14 +154,18 @@ End Function
 🟢 `ADODB.Stream` is as fast for writing (`WriteText` + `SaveToFile`), but it
 writes a byte-order mark first: remove it if the reader does not expect one.
 
-## 📚 Open-source CSV libraries
+## 📚 Choosing a CSV library
 
-| Library | License | Size and dependencies | Fit |
-| --- | --- | --- | --- |
-| ws-garcia/VBA-CSV-interface | **GPL-3.0** | About 21,000 lines in many classes | ⚠️ Copyleft: a project that includes it must be GPL |
-| PGS62/VBA-CSV | MIT | One 4,571-line module; needs Scripting Runtime, VBScript RegExp 5.5 and ADO 6.1 references | ⚠️ VBScript is being retired from Windows |
-| sdkn104/VBA-CSV | MIT | One small module, no dependencies; parses a string already in memory | Reading and UTF-8 are left to the caller; last updated 2020 |
+Before adopting a ready-made CSV library for VBA, check:
+
+| Check | Why it matters |
+| --- | --- |
+| **Licence** | A copyleft licence (GPL) obliges a project that includes the code to be GPL too |
+| **Size** | A library of thousands of lines in many classes is hard to audit and to keep in step with your import format |
+| **References** | A dependency on Scripting Runtime, VBScript RegExp or ADO ties the project to those components; ⚠️ VBScript is being retired from Windows |
+| **Reading and encoding** | Some parse only a string already in memory: reading the bytes and decoding UTF-8 is left to the caller (steps 1-2 above) |
+| **Upkeep** | The date of the last update, and whether open issues get answers |
 
 ✅ For a project with a defined import format, a reader built on the steps
 above, with explicit limits and per-row findings, is easier to keep correct
-than any of the three.
+than a general library.

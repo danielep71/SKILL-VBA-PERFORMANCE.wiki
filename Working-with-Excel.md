@@ -3,8 +3,27 @@
 ![Evidence](https://img.shields.io/badge/evidence-runs_A%2C_B%2C_C%2C_E%2C_F%2C_H%2C_I%2C_J%2C_K-2ea44f?style=flat-square)
 ![Scope](https://img.shields.io/badge/scope-Excel_object_model-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
 
-Every call into Excel crosses a boundary. The checker rules `PERF001`-`PERF022`
-find the cell-by-cell patterns; this page adds the measured costs.
+Every call into Excel crosses a boundary. The checker's workbook rules
+(`PERF001`, `PERF002`, `PERF005`-`PERF008`, `PERF010`, `PERF012`, `PERF013`,
+`PERF021`, `PERF022`) find the cell-by-cell patterns; this page adds the
+measured costs and the code for each fix. The rule list is on
+[Skill Rules](Skill-Rules).
+
+## 🗂️ On this page
+
+- [🔴 `DoEvents` on every pass](#-doevents-on-every-pass)
+- [🔴 Progress output and loop conditions](#-progress-output-and-loop-conditions)
+- [🟠 `WorksheetFunction` inside a loop](#-worksheetfunction-inside-a-loop)
+- [🟠 `Range.Value` gives `Variant` arrays](#-rangevalue-gives-variant-arrays)
+- [⚠️ Excel state and errors](#-excel-state-and-errors)
+- [🔴 Reading and writing cells one at a time](#-reading-and-writing-cells-one-at-a-time)
+- [🔴 Formatting cells one at a time](#-formatting-cells-one-at-a-time)
+- [🔴 Deleting rows in a loop](#-deleting-rows-in-a-loop)
+- [🟠 `Select` and the clipboard](#-select-and-the-clipboard)
+- [🟠 Whole columns](#-whole-columns)
+- [🔴 Lookups against a table](#-lookups-against-a-table)
+- [🔴 `Evaluate` and `[A1]` in a loop](#-evaluate-and-a1-in-a-loop)
+- [🔴 Calculation, volatile functions and the state guards](#-calculation-volatile-functions-and-the-state-guards)
 
 ## 🔴 `DoEvents` on every pass
 
