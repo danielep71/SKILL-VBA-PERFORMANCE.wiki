@@ -2,10 +2,10 @@
 
 ![Evidence](https://img.shields.io/badge/evidence-measured-2ea44f?style=flat-square)
 ![Excel](https://img.shields.io/badge/Excel_365-64--bit-217346?style=flat-square&logo=microsoftexcel&logoColor=white)
-![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93K-0969da?style=flat-square)
+![Runs](https://img.shields.io/badge/benchmark_runs-A%E2%80%93M-0969da?style=flat-square)
 ![Method](https://img.shields.io/badge/method-median_of_5%2C_ABAB-6f42c1?style=flat-square)
 ![Cross-check](https://img.shields.io/badge/cross--checked-VBA_Performance_Manager-8250df?style=flat-square)
-![Release](https://img.shields.io/badge/matches_release-v1.0.0-6f42c1?style=flat-square)
+![Release](https://img.shields.io/badge/matches_release-v1.1.0-6f42c1?style=flat-square)
 
 Advice about VBA speed is easy to find and hard to trust: much of it was written
 for Visual Basic 6 on 32-bit Windows. These pages keep what was **timed on
@@ -93,14 +93,14 @@ absolute times, and quote two significant figures. See
 | 📄 [Files and CSV](Files-and-CSV) | Reading text files, UTF-8, CSV import and export |
 | 🪟 [Windows API on 64-bit Office](Windows-API-on-64-bit-Office) | `Declare` cost, `CopyMemory`, waiting for processes, 64-bit rules |
 | ⚠️ [Correctness Traps](Correctness-Traps) | Every trap in one list |
-| 🧰 [Skill Rules](Skill-Rules) | The checker rules `PERF001`-`PERF025` and the skill's fix patterns, each marked 📏 measured or 🧪 to measure |
+| 🧰 [Skill Rules](Skill-Rules) | The checker rules `PERF001`-`PERF042` and the skill's fix patterns, each marked 📏 measured or 🧪 to measure |
 
 ## 🔗 Sources
 
 - Raw results and benchmark modules: [`docs/benchmarks/`](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/tree/main/docs/benchmarks)
 - Running record with every figure: [`docs/RECOMMENDATIONS.md`](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/blob/main/docs/RECOMMENDATIONS.md)
-- Release: these pages match the rules and severities of release `v1.0.0`
-  (`PERF001`-`PERF025`); see the
+- Release: these pages match the rules and severities of release `v1.1.0`
+  (`PERF001`-`PERF042`); see the
   [releases](https://github.com/danielep71/SKILL-VBA-PERFORMANCE/releases) for what changed since.
 - Part of the tips measured come from Francesco Balena, *I trucchi di Visual
   Basic 6* (chapters 1-4, 9-11 and 15); the rest from the skill's own rules and
